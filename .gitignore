@@ -1,0 +1,4 @@
+dist/
+.openai/
+node_modules/
+*.png
