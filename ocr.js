@@ -2,6 +2,7 @@
  * files are downloaded. Images and recognized text are never uploaded.
  * API: DeviceOCR.recognize(file, { onProgress }) -> { text, confidence }
  *      DeviceOCR.cancel() -> boolean
+ *      DeviceOCR.acceptsFile(file) -> candidate photo format (size checked later)
  */
 (function (root) {
   'use strict';
@@ -18,6 +19,21 @@
   const TIMEOUT_MS = 150000;
   let active = null;
 
+  function acceptsFile(file) {
+    if (!(file instanceof Blob)) return false;
+    const type = String(file.type || '').split(';')[0].trim();
+    const name = typeof file.name === 'string' ? file.name : '';
+    // Native camera/library pickers may omit the MIME type, or return a
+    // generic one. Let the browser's image decoder validate known extensions.
+    return /^image\/(png|jpe?g|webp|hei[cf](?:-sequence)?)$/i.test(type)
+      || /\.(png|jpe?g|webp|hei[cf])$/i.test(name);
+  }
+
+  function isApplePhoto(file) {
+    return /^image\/hei[cf](?:-sequence)?(?:;|$)/i.test(file.type || '')
+      || /\.hei[cf]$/i.test(file.name || '');
+  }
+
   function error(message, name) {
     const result = new Error(message);
     result.name = name || 'Error';
@@ -33,22 +49,29 @@
     }
   }
 
-  function dispose(job) {
-    clearTimeout(job.timeout);
-    clearTimeout(job.decodeTimeout);
+  function releaseImage(job) {
     if (job.image) {
       job.image.onload = null;
       job.image.onerror = null;
       job.image.src = '';
       job.image = null;
     }
-    if (job.imageUrl) URL.revokeObjectURL(job.imageUrl);
-    if (job.runnerUrl) URL.revokeObjectURL(job.runnerUrl);
+    if (job.imageUrl) {
+      URL.revokeObjectURL(job.imageUrl);
+      job.imageUrl = null;
+    }
     if (job.canvas) {
       job.canvas.width = 0;
       job.canvas.height = 0;
       job.canvas = null;
     }
+  }
+
+  function dispose(job) {
+    clearTimeout(job.timeout);
+    clearTimeout(job.decodeTimeout);
+    releaseImage(job);
+    if (job.runnerUrl) URL.revokeObjectURL(job.runnerUrl);
     if (job.runner) {
       const runner = job.runner;
       job.runner = null;
@@ -78,24 +101,28 @@
 
   function prepareImage(file, job) {
     return new Promise((resolve, reject) => {
+      function failPreparation(message) {
+        clearTimeout(job.decodeTimeout);
+        reject(error(message, 'ImageError'));
+      }
       const image = new Image();
       job.image = image;
       job.imageUrl = URL.createObjectURL(file);
       job.decodeTimeout = setTimeout(() => {
-        reject(error('The photo could not be opened. Try a smaller JPG or PNG.', 'ImageError'));
-      }, 20000);
+        failPreparation('The photo took too long to open. Try a smaller photo cropped close to the label, or use a screenshot.');
+      }, 30000);
       image.onerror = () => {
-        clearTimeout(job.decodeTimeout);
-        reject(error('This image could not be decoded. Use a JPG, PNG or WebP photo.', 'ImageError'));
+        failPreparation(isApplePhoto(file)
+          ? 'This browser could not open the HEIC/HEIF photo. Try Safari on a recent iPhone, or use a JPG/PNG copy or screenshot of the label.'
+          : 'This photo could not be opened. Try another photo, or use a JPG, PNG or WebP copy.');
       };
       image.onload = () => {
-        clearTimeout(job.decodeTimeout);
         if (job.done) return;
         try {
           const width = image.naturalWidth;
           const height = image.naturalHeight;
           if (!width || !height || width * height > MAX_PIXELS) {
-            reject(error('The photo is too large to process safely. Crop it to the device label first.', 'ImageError'));
+            failPreparation('The photo is too large to process safely. Crop it to the device label first.');
             return;
           }
           const scale = Math.min(1, MAX_EDGE / Math.max(width, height));
@@ -105,7 +132,7 @@
           canvas.height = Math.max(1, Math.round(height * scale));
           const context = canvas.getContext('2d');
           if (!context) {
-            reject(error('This browser could not prepare the photo. You can still paste the IDs as text.', 'ImageError'));
+            failPreparation('This browser could not prepare the photo. You can still paste the IDs as text.');
             return;
           }
           // Flatten transparency to white; do not alter characters or invent IDs.
@@ -114,11 +141,18 @@
           context.drawImage(image, 0, 0, canvas.width, canvas.height);
           canvas.toBlob((blob) => {
             if (job.done) return;
-            if (blob) resolve(blob);
-            else reject(error('The photo could not be prepared. Try saving it as a JPG first.', 'ImageError'));
+            if (blob) {
+              clearTimeout(job.decodeTimeout);
+              // iPhone photos may decode to tens of megapixels. Release that
+              // source and the canvas before allocating the OCR engine/model.
+              releaseImage(job);
+              resolve(blob);
+            } else {
+              failPreparation('The photo could not be prepared. Try a smaller photo or a screenshot of the label.');
+            }
           }, 'image/png');
         } catch (_) {
-          reject(error('The photo could not be prepared. Try a smaller image cropped to the label.', 'ImageError'));
+          failPreparation('The photo could not be prepared. Try a smaller image cropped to the label.');
         }
       };
       image.src = job.imageUrl;
@@ -258,8 +292,8 @@
     if (typeof Worker === 'undefined' || typeof WebAssembly === 'undefined') {
       return Promise.reject(error('This browser does not support photo reading. Paste the IDs as text instead.', 'NotSupportedError'));
     }
-    if (!(file instanceof Blob) || !/^image\/(png|jpe?g|webp)$/i.test(file.type)) {
-      return Promise.reject(error('Choose a JPG, PNG or WebP photo. Convert HEIC images to JPG first.', 'FileError'));
+    if (!acceptsFile(file)) {
+      return Promise.reject(error('Choose a photo from your camera or photo library: JPG, PNG, WebP, HEIC or HEIF.', 'FileError'));
     }
     if (!file.size || file.size > MAX_BYTES) {
       return Promise.reject(error('Choose a photo smaller than 25 MB, cropped close to the label.', 'FileError'));
@@ -284,6 +318,7 @@
   root.DeviceOCR = Object.freeze({
     recognize: recognize,
     cancel: cancel,
+    acceptsFile: acceptsFile,
     isBusy: function () { return Boolean(active); }
   });
 }(typeof window !== 'undefined' ? window : globalThis));

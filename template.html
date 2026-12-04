@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Read MAC addresses and serial numbers from pasted text or label photos. Build, edit, and copy a device list in your browser.">
   <meta name="theme-color" content="#18243b">
   <meta name="referrer" content="no-referrer">
@@ -44,13 +44,34 @@
             <button type="button" class="button primary full" id="extract-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Extract &amp; add to list</button>
           </div>
           <div id="pane-photo" role="tabpanel" aria-labelledby="tab-photo" hidden>
-            <div class="dropzone" id="photo-drop"><svg class="drop-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="34" height="34" rx="5"/><circle cx="17" cy="17" r="4"/><path d="M8 33l10-10 8 8 6-6 9 10"/></svg><h3>Add a device label</h3><p>Drop a photo here or paste a screenshot.</p><div class="button-row centered"><button class="button secondary" type="button" id="choose-photo">Choose photos</button><button class="button ghost" type="button" id="take-photo">Use camera</button></div><small>JPG, PNG, or WebP · one device per photo</small></div>
-            <input class="visually-hidden" type="file" id="photo-files" accept="image/jpeg,image/png,image/webp" multiple tabindex="-1" aria-label="Select label photos">
-            <input class="visually-hidden" type="file" id="camera-file" accept="image/*" capture="environment" tabindex="-1" aria-label="Take label photo">
+            <div class="dropzone" id="photo-drop"><svg class="drop-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="34" height="34" rx="5"/><circle cx="17" cy="17" r="4"/><path d="M8 33l10-10 8 8 6-6 9 10"/></svg><h3>Add a device label</h3><p>Take a photo, choose an image, or paste a screenshot.</p><div class="button-row centered photo-actions"><label class="button primary camera-control" id="take-photo" for="camera-file"><span>Take a photo</span><input class="camera-input" type="file" id="camera-file" accept="image/*" capture="environment" aria-label="Take a photo of a device label"></label><button class="button secondary" type="button" id="choose-photo">Choose photos</button></div><small>JPG, PNG, WebP · HEIC accepted when supported by your browser</small></div>
+            <input class="visually-hidden" type="file" id="photo-files" accept="image/*,.heic,.heif" multiple tabindex="-1" aria-label="Select label photos">
+            <p class="hint iphone-capture-hint">On iPhone, open in Safari and take one device label at a time. Review, save, then take the next photo.</p>
             <div id="photo-preview" class="photo-preview" hidden></div>
             <div id="ocr-progress-wrap" hidden><div class="progress-label"><span id="ocr-status" role="status">Preparing photo reader…</span><button type="button" class="text-button" id="cancel-scan">Cancel</button></div><progress id="ocr-progress" max="1" value="0" aria-label="Photo reading progress"></progress></div>
             <button type="button" class="button primary full" id="scan-btn" disabled>Read selected photos</button>
-            <p class="hint">Photo reading runs on your device. The first scan downloads the reading engine. Check the extracted text for <strong>O / 0</strong> and <strong>I / 1</strong> before adding it.</p>
+            <section class="capture-review" id="capture-review" aria-labelledby="capture-review-title" hidden>
+              <h3 id="capture-review-title">Review &amp; save device</h3>
+              <p class="hint" id="capture-review-note" role="status"></p>
+              <details class="capture-raw-details"><summary>Recognized text</summary><pre id="capture-raw"></pre></details>
+              <form id="capture-form">
+                <label for="capture-device">Device name <span class="optional">optional</span></label>
+                <input id="capture-device" type="text" maxlength="200" autocomplete="off" aria-label="Device name (optional)" placeholder="e.g. Front desk laptop">
+                <label for="capture-serial">Serial number</label>
+                <input id="capture-serial" type="text" maxlength="200" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Serial number" placeholder="Check against the device label">
+                <label for="capture-mac">MAC address</label>
+                <textarea id="capture-mac" rows="3" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="MAC address" placeholder="One MAC address per line"></textarea>
+                <div class="button-row capture-review-actions"><button class="button primary" type="submit" id="save-capture">Save device</button><button class="button secondary" type="button" id="retake-photo">Retake photo</button></div>
+              </form>
+              <label class="check-label capture-save-preference"><input type="checkbox" id="save-capture-locally" checked> Keep my list on this phone</label>
+              <p class="hint capture-storage-note">Saved in this browser. Copy or download to move it to another device. Your saved list contains the IDs. Photos are used for reading only.</p>
+            </section>
+            <div class="capture-saved" id="capture-saved" hidden>
+              <h3>Device saved</h3>
+              <p id="capture-saved-note"></p>
+              <div class="button-row capture-review-actions"><button class="button primary" type="button" id="next-photo">Take next photo</button><a class="button secondary" href="#list-title">View my list</a></div>
+            </div>
+            <p class="hint">Photo support depends on your browser. The first scan needs internet to download the reading engine; photos are processed on your device. Check the result for <strong>O / 0</strong> and <strong>I / 1</strong> before saving.</p>
           </div>
           <div id="pane-manual" role="tabpanel" aria-labelledby="tab-manual" hidden>
             <form id="manual-form">

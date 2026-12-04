@@ -12,6 +12,21 @@ A standalone HTML tool for collecting MAC addresses and serial numbers into a li
 
 For photos, use a sharp, well-lit image with the entire label visible. OCR can confuse `O` with `0`, `I` with `1`, and similar characters. Always compare the result with the label. Photo reading needs an internet connection to download OCR software and its language model on first use.
 
+## Take and record photos on an iPhone
+
+Open [Device ID List](https://wishyourbestcode.github.io/device-id-list/) in Safari on your iPhone. The Photo tab opens first on phone-sized screens.
+
+1. Tap **Take a photo** to open the native camera and photograph one device label.
+2. Accept the photo. The page reads it automatically and shows editable device, serial, and MAC fields.
+3. Check the IDs against the photo and tap **Save device**. With **Keep my list on this phone** selected, the list is saved in this browser.
+4. Tap **Take next photo** to record another device, or choose **View my list** to copy or download the results.
+
+The list contains the extracted IDs; the original photos are used for reading and are not retained with saved records. Lists do not sync between phones or computers. Copy or download your list to move it to another device. Browser storage can be cleared by the user or the browser, so download important lists.
+
+JPG, PNG, and WebP photos are accepted. HEIC/HEIF photos are also accepted when the browser can decode them; Safari 17 added native HEIC support. Unsupported variants receive a message asking for a JPG/PNG copy or screenshot. Native camera behavior depends on the browser; open the link directly in Safari if an in-app browser does not offer the camera. The rear-camera capture preference is requested through the standard HTML `capture` attribute.
+
+Single images chosen from your photo library use the same review-and-save form after **Read selected photos**. Multiple-image imports continue to produce editable text for batch extraction.
+
 ## Pasting text
 
 Use labels to make each value unambiguous. Separate devices with a blank line:
@@ -87,3 +102,5 @@ GitHub Pages can serve `index.html` from the root of the repository's main branc
 - [Microsoft: Get-NetAdapter](https://learn.microsoft.com/en-us/powershell/module/netadapter/get-netadapter)
 - [Microsoft: Win32_BIOS and SerialNumber](https://learn.microsoft.com/en-us/windows/win32/cimwin32prov/win32-bios)
 - [Tesseract.js project and browser OCR documentation](https://github.com/naptha/tesseract.js)
+- [WebKit: Safari 17 HEIC support](https://webkit.org/blog/14445/)
+- [MDN: HTML camera capture](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/capture)
